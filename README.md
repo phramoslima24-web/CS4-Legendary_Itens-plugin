@@ -1,0 +1,1 @@
+# CS4-Legendary_Itens-plugin
