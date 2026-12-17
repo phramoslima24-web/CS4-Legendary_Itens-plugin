@@ -1,6 +1,7 @@
 
 package br.cs4legendary;
 
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.*;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
