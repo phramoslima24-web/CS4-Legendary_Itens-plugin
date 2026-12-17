@@ -2,14 +2,14 @@
 package br.cs4legendary;
 
 import org.bukkit.*;
-import org.bukkit.attribute.Attribute;
-import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.ProjectileHitEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.*;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
@@ -26,8 +26,12 @@ import java.util.*;
 public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin implements Listener {
 
     private NamespacedKey itemKey;
+
     private final Map<UUID, Map<String, Long>> cooldowns = new HashMap<>();
     private final Set<UUID> healthBoostApplied = new HashSet<>();
+    private final Set<UUID> twinDeathsInProgress = new HashSet<>();
+
+    private static final ItemStack AIR = new ItemStack(Material.AIR);
 
     private static final Map<String, Material> MATERIALS = Map.ofEntries(
         Map.entry("escudo", Material.SHIELD),
@@ -62,9 +66,13 @@ public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin i
     @Override
     public void onEnable() {
         itemKey = new NamespacedKey(this, "legendary_item");
+
         Objects.requireNonNull(getCommand("cs4")).setExecutor(this);
+
         getServer().getPluginManager().registerEvents(this, this);
+
         startHeldEffects();
+
         getLogger().info("CS4 Legendary Items ativado.");
     }
 
@@ -72,7 +80,7 @@ public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin i
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
 
         if (args.length < 2 || !args[0].equalsIgnoreCase("give")) {
-            sender.sendMessage("§eUse: /cs4 give <escudo|lampiao|gemeo1|gemeo2|dragao|espada|tridente|pocao|batata|pena|picareta|bota> [jogador]");
+            sender.sendMessage("§eUse: /cs4 give <item|all> [jogador]");
             return true;
         }
 
@@ -82,11 +90,6 @@ public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin i
         }
 
         String id = args[1].toLowerCase(Locale.ROOT);
-
-        if (!MATERIALS.containsKey(id)) {
-            sender.sendMessage("§cItem desconhecido. Use /cs4 give para ver a lista.");
-            return true;
-        }
 
         Player target;
 
@@ -102,11 +105,32 @@ public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin i
             target = p;
 
         } else {
-            sender.sendMessage("§cInforme um jogador: /cs4 give " + id + " <jogador>");
+            sender.sendMessage("§cInforme um jogador.");
+            return true;
+        }
+
+        if (id.equals("all")) {
+
+            for (String legendaryId : MATERIALS.keySet()) {
+                Map<Integer, ItemStack> leftovers =
+                    target.getInventory().addItem(createItem(legendaryId));
+
+                leftovers.values().forEach(item ->
+                    target.getWorld().dropItemNaturally(target.getLocation(), item)
+                );
+            }
+
+            sender.sendMessage("§aOs 12 Itens Lendários foram entregues para " + target.getName() + "!");
+            return true;
+        }
+
+        if (!MATERIALS.containsKey(id)) {
+            sender.sendMessage("§cItem desconhecido. Use /cs4 give all ou informe um item.");
             return true;
         }
 
         target.getInventory().addItem(createItem(id));
+
         sender.sendMessage("§aEntregue: " + NAMES.get(id) + " para " + target.getName() + ".");
 
         return true;
@@ -121,20 +145,23 @@ public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin i
 
         meta.setLore(switch (id) {
             case "escudo" -> List.of(
-                "§7Use para disparar uma rajada sônica.",
+                "§7Rajada sônica poderosa.",
+                "§7Dano: 9 corações.",
                 "§7Recarga: 5 segundos.",
                 "§8Item Lendário CS4"
             );
 
             case "lampiao" -> List.of(
-                "§7Na mão, deixa você e sua armadura invisíveis.",
-                "§7Élitros, cabeças e sons continuam.",
+                "§7Esconde armadura e itens nas mãos.",
+                "§7Cabeças e élitros continuam visíveis.",
+                "§7Não pode ser colocado no chão.",
                 "§8Item Lendário CS4"
             );
 
             case "gemeo1", "gemeo2" -> List.of(
                 "§7+5 corações de vida.",
                 "§7Respiração subaquática infinita.",
+                "§7Ligação mortal entre os gêmeos.",
                 "§8Item Lendário CS4"
             );
 
@@ -210,9 +237,7 @@ public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin i
 
     private String getId(ItemStack item) {
 
-        if (item == null || !item.hasItemMeta()) {
-            return null;
-        }
+        if (item == null || !item.hasItemMeta()) return null;
 
         return item.getItemMeta()
             .getPersistentDataContainer()
@@ -279,6 +304,17 @@ public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin i
         }
     }
 
+    @EventHandler
+    public void onBlockPlace(BlockPlaceEvent event) {
+
+        String id = getId(event.getItemInHand());
+
+        if ("lampiao".equals(id) || "dragao".equals(id)) {
+            event.setCancelled(true);
+            event.getPlayer().sendMessage("§cEste item lendário não pode ser colocado no chão.");
+        }
+    }
+
     private void sonicBlast(Player player) {
 
         Location eye = player.getEyeLocation();
@@ -303,11 +339,7 @@ public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin i
 
             Location point = eye.clone().add(direction.clone().multiply(distance));
 
-            player.getWorld().spawnParticle(
-                Particle.SONIC_BOOM,
-                point,
-                1
-            );
+            player.getWorld().spawnParticle(Particle.SONIC_BOOM, point, 1);
 
             for (Entity entity : player.getWorld().getNearbyEntities(
                 point, 1.15, 1.15, 1.15
@@ -319,7 +351,7 @@ public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin i
                     continue;
                 }
 
-                living.damage(8.0, player);
+                living.damage(18.0, player);
 
                 Vector push = direction.clone()
                     .multiply(1.25)
@@ -468,6 +500,49 @@ public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin i
         );
     }
 
+    @EventHandler
+    public void onTwinDeath(PlayerDeathEvent event) {
+
+        Player deadPlayer = event.getEntity();
+
+        if (!isWearingTwinHelmet(deadPlayer)) return;
+
+        if (!twinDeathsInProgress.add(deadPlayer.getUniqueId())) return;
+
+        for (Player target : Bukkit.getOnlinePlayers()) {
+
+            if (target.equals(deadPlayer)) continue;
+
+            if (!isWearingTwinHelmet(target)) continue;
+
+            if (!twinDeathsInProgress.add(target.getUniqueId())) continue;
+
+            Bukkit.getScheduler().runTask(this, () -> {
+
+                if (target.isOnline() && !target.isDead()) {
+                    target.setHealth(0.0);
+                }
+            });
+        }
+    }
+
+    private boolean isWearingTwinHelmet(Player player) {
+
+        String id = getId(player.getInventory().getHelmet());
+
+        return "gemeo1".equals(id) || "gemeo2".equals(id);
+    }
+
+    @EventHandler
+    public void onTwinRespawn(PlayerRespawnEvent event) {
+
+        UUID id = event.getPlayer().getUniqueId();
+
+        Bukkit.getScheduler().runTask(this, () -> {
+            twinDeathsInProgress.remove(id);
+        });
+    }
+
     private void startHeldEffects() {
 
         new BukkitRunnable() {
@@ -477,18 +552,13 @@ public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin i
 
                 for (Player player : Bukkit.getOnlinePlayers()) {
 
-                    ItemStack main = player.getInventory().getItemInMainHand();
-                    String held = getId(main);
+                    String held = getId(player.getInventory().getItemInMainHand());
 
                     if ("lampiao".equals(held)) {
                         player.addPotionEffect(
                             new PotionEffect(
                                 PotionEffectType.INVISIBILITY,
-                                30,
-                                0,
-                                true,
-                                false,
-                                false
+                                30, 0, true, false, false
                             )
                         );
                     }
@@ -497,11 +567,7 @@ public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin i
                         player.addPotionEffect(
                             new PotionEffect(
                                 PotionEffectType.BAD_OMEN,
-                                30,
-                                0,
-                                true,
-                                false,
-                                false
+                                30, 0, true, false, false
                             )
                         );
                     }
@@ -510,11 +576,7 @@ public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin i
                         player.addPotionEffect(
                             new PotionEffect(
                                 PotionEffectType.SLOWNESS,
-                                30,
-                                3,
-                                true,
-                                false,
-                                false
+                                30, 3, true, false, false
                             )
                         );
                     }
@@ -523,39 +585,26 @@ public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin i
                         player.addPotionEffect(
                             new PotionEffect(
                                 PotionEffectType.LEVITATION,
-                                30,
-                                9,
-                                true,
-                                false,
-                                false
+                                30, 9, true, false, false
                             )
                         );
                     }
 
-                    ItemStack helmet = player.getInventory().getHelmet();
-                    String head = getId(helmet);
+                    String head = getId(player.getInventory().getHelmet());
 
                     if ("gemeo1".equals(head) || "gemeo2".equals(head)) {
 
                         player.addPotionEffect(
                             new PotionEffect(
                                 PotionEffectType.WATER_BREATHING,
-                                30,
-                                0,
-                                true,
-                                false,
-                                false
+                                30, 0, true, false, false
                             )
                         );
 
                         player.addPotionEffect(
                             new PotionEffect(
                                 PotionEffectType.HEALTH_BOOST,
-                                30,
-                                1,
-                                true,
-                                false,
-                                false
+                                30, 1, true, false, false
                             )
                         );
 
@@ -573,17 +622,75 @@ public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin i
                         player.addPotionEffect(
                             new PotionEffect(
                                 PotionEffectType.SPEED,
-                                30,
-                                4,
-                                true,
-                                false,
-                                false
+                                30, 4, true, false, false
                             )
                         );
                     }
                 }
+
+                updateLampionEquipment();
             }
 
         }.runTaskTimer(this, 1L, 10L);
+    }
+
+    private void updateLampionEquipment() {
+
+        for (Player viewer : Bukkit.getOnlinePlayers()) {
+
+            for (Player target : Bukkit.getOnlinePlayers()) {
+
+                if (viewer.equals(target)) continue;
+
+                if (isHoldingLampion(target)) {
+                    hideEquipment(viewer, target);
+                } else {
+                    restoreEquipment(viewer, target);
+                }
+            }
+        }
+    }
+
+    private boolean isHoldingLampion(Player player) {
+
+        return "lampiao".equals(
+            getId(player.getInventory().getItemInMainHand())
+        );
+    }
+
+    private void hideEquipment(Player viewer, Player target) {
+
+        viewer.sendEquipmentChange(target, EquipmentSlot.HAND, AIR);
+        viewer.sendEquipmentChange(target, EquipmentSlot.OFF_HAND, AIR);
+        viewer.sendEquipmentChange(target, EquipmentSlot.LEGS, AIR);
+        viewer.sendEquipmentChange(target, EquipmentSlot.FEET, AIR);
+
+        ItemStack helmet = target.getInventory().getHelmet();
+
+        viewer.sendEquipmentChange(
+            target,
+            EquipmentSlot.HEAD,
+            helmet == null ? AIR : helmet
+        );
+
+        ItemStack chest = target.getInventory().getChestplate();
+
+        if (chest != null && chest.getType() == Material.ELYTRA) {
+            viewer.sendEquipmentChange(target, EquipmentSlot.CHEST, chest);
+        } else {
+            viewer.sendEquipmentChange(target, EquipmentSlot.CHEST, AIR);
+        }
+    }
+
+    private void restoreEquipment(Player viewer, Player target) {
+
+        var equipment = target.getInventory();
+
+        viewer.sendEquipmentChange(target, EquipmentSlot.HAND, equipment.getItemInMainHand());
+        viewer.sendEquipmentChange(target, EquipmentSlot.OFF_HAND, equipment.getItemInOffHand());
+        viewer.sendEquipmentChange(target, EquipmentSlot.HEAD, equipment.getHelmet());
+        viewer.sendEquipmentChange(target, EquipmentSlot.CHEST, equipment.getChestplate());
+        viewer.sendEquipmentChange(target, EquipmentSlot.LEGS, equipment.getLeggings());
+        viewer.sendEquipmentChange(target, EquipmentSlot.FEET, equipment.getBoots());
     }
 }
