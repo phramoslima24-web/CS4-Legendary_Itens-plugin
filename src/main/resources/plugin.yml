@@ -1,0 +1,15 @@
+name: CS4LegendaryItems
+version: 1.0.0
+main: br.cs4legendary.CS4LegendaryItems
+api-version: '26.3'
+author: CS4 Community
+description: Recriação dos poderes dos 12 Itens Lendários CS4 para Paper.
+commands:
+  cs4:
+    description: Gerencia os Itens Lendários CS4.
+    usage: /cs4 give <item> [jogador]
+    permission: cs4.admin
+permissions:
+  cs4.admin:
+    description: Permite entregar os Itens Lendários CS4.
+    default: op
