@@ -1,8 +1,7 @@
-
 package br.cs4legendary;
 
-import org.bukkit.enchantments.Enchantment;
 import org.bukkit.*;
+import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.*;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -635,14 +634,15 @@ public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin i
         }.runTaskTimer(this, 1L, 10L);
     }
 
+    // CORREÇÃO DO LAMPIÃO
+
     private void updateLampionEquipment() {
 
         for (Player viewer : Bukkit.getOnlinePlayers()) {
 
             for (Player target : Bukkit.getOnlinePlayers()) {
 
-                if (viewer.equals(target)) continue;
-
+                // Agora também envia as alterações para o próprio jogador.
                 if (isHoldingLampion(target)) {
                     hideEquipment(viewer, target);
                 } else {
@@ -661,11 +661,15 @@ public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin i
 
     private void hideEquipment(Player viewer, Player target) {
 
+        // Esconde os itens das duas mãos.
         viewer.sendEquipmentChange(target, EquipmentSlot.HAND, AIR);
         viewer.sendEquipmentChange(target, EquipmentSlot.OFF_HAND, AIR);
+
+        // Esconde calças e botas.
         viewer.sendEquipmentChange(target, EquipmentSlot.LEGS, AIR);
         viewer.sendEquipmentChange(target, EquipmentSlot.FEET, AIR);
 
+        // Mantém capacete/cabeça visível.
         ItemStack helmet = target.getInventory().getHelmet();
 
         viewer.sendEquipmentChange(
@@ -674,6 +678,7 @@ public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin i
             helmet == null ? AIR : helmet
         );
 
+        // Mantém a Elytra visível, mas esconde peitoral comum.
         ItemStack chest = target.getInventory().getChestplate();
 
         if (chest != null && chest.getType() == Material.ELYTRA) {
@@ -687,11 +692,28 @@ public final class CS4LegendaryItems extends org.bukkit.plugin.java.JavaPlugin i
 
         var equipment = target.getInventory();
 
-        viewer.sendEquipmentChange(target, EquipmentSlot.HAND, equipment.getItemInMainHand());
-        viewer.sendEquipmentChange(target, EquipmentSlot.OFF_HAND, equipment.getItemInOffHand());
-        viewer.sendEquipmentChange(target, EquipmentSlot.HEAD, equipment.getHelmet());
-        viewer.sendEquipmentChange(target, EquipmentSlot.CHEST, equipment.getChestplate());
-        viewer.sendEquipmentChange(target, EquipmentSlot.LEGS, equipment.getLeggings());
-        viewer.sendEquipmentChange(target, EquipmentSlot.FEET, equipment.getBoots());
+        viewer.sendEquipmentChange(
+            target, EquipmentSlot.HAND, equipment.getItemInMainHand()
+        );
+
+        viewer.sendEquipmentChange(
+            target, EquipmentSlot.OFF_HAND, equipment.getItemInOffHand()
+        );
+
+        viewer.sendEquipmentChange(
+            target, EquipmentSlot.HEAD, equipment.getHelmet()
+        );
+
+        viewer.sendEquipmentChange(
+            target, EquipmentSlot.CHEST, equipment.getChestplate()
+        );
+
+        viewer.sendEquipmentChange(
+            target, EquipmentSlot.LEGS, equipment.getLeggings()
+        );
+
+        viewer.sendEquipmentChange(
+            target, EquipmentSlot.FEET, equipment.getBoots()
+        );
     }
 }
