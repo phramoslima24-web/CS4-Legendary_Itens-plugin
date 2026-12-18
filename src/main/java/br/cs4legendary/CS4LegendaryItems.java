@@ -1,9 +1,3 @@
-        // Esconde todas as peças de armadura, incluindo capacete e élitros.
-        viewer.sendEquipmentChange(target, EquipmentSlot.HEAD, AIR);
-        viewer.sendEquipmentChange(target, EquipmentSlot.CHEST, AIR);
-        viewer.sendEquipmentChange(target, EquipmentSlot.LEGS, AIR);
-        viewer.sendEquipmentChange(target, EquipmentSlot.FEET, AIR);
-    }
 
     private void restoreEquipment(Player viewer, Player target) {
 
