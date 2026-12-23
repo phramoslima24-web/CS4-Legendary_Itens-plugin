@@ -7,7 +7,7 @@ description: Recriação dos poderes dos 12 Itens Lendários CS4 para Paper.
 commands:
   cs4:
     description: Gerencia os Itens Lendários CS4.
-    usage: /cs4 give <item> [jogador]
+    usage: /cs4 give <item|all> [jogador] ou /cs4 atributs:<nome>
     permission: cs4.admin
 permissions:
   cs4.admin:
